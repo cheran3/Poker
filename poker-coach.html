@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FELT — Poker Coach</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --felt-dark:#0a2a18; --felt:#0f3d22; --felt-mid:#145230; --felt-light:#1a6640;
+  --gold:#c9a84c; --gold-light:#f0d080; --gold-dim:rgba(201,168,76,0.22);
+  --cream:#f5eed8; --red:#c0392b; --red-bright:#e74c3c;
+  --text:#f5eed8; --text-dim:#7a9e7e; --rail:#3b1f0a; --rail-light:#5a3010;
+}
+html,body { height:100%; background:#050e09; color:var(--text); font-family:'DM Sans',sans-serif; overflow-x:hidden; }
+
+#shell { display:flex; flex-direction:column; min-height:100vh; align-items:center;
+  background: radial-gradient(ellipse 120% 60% at 50% 0%,rgba(15,61,34,0.55) 0%,transparent 70%), #060f0a; }
+
+/* HEADER */
+header { width:100%; max-width:920px; padding:1.1rem 1.2rem 0.5rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.4rem; }
+.logo { font-family:'Playfair Display',serif; font-size:1.75rem; font-weight:700; letter-spacing:0.22em; color:var(--gold); text-shadow:0 0 28px rgba(201,168,76,0.4); }
+.stakes-pill { display:flex; gap:0.4rem; }
+.stakes-pill span { font-family:'DM Mono',monospace; font-size:0.6rem; letter-spacing:0.12em; padding:0.22rem 0.65rem; border-radius:2rem; border:1px solid var(--gold-dim); color:var(--gold); background:rgba(201,168,76,0.07); }
+
+/* STAT BAR */
+.stat-bar { width:100%; max-width:920px; display:flex; justify-content:center; gap:2rem; padding:0.5rem 1.2rem; border-bottom:1px solid rgba(201,168,76,0.07); margin-bottom:0.4rem; }
+.stat { text-align:center; }
+.stat-num { font-family:'Playfair Display',serif; font-size:1.25rem; color:var(--gold); line-height:1; }
+.stat-label { font-family:'DM Mono',monospace; font-size:0.52rem; letter-spacing:0.14em; color:var(--text-dim); text-transform:uppercase; }
+
+/* TABLE WRAPPER */
+#table-wrap { width:100%; max-width:920px; padding:0 0.6rem; }
+
+/* POV TABLE */
+.pov-scene { perspective:1000px; perspective-origin:50% 108%; width:100%; }
+.poker-table {
+  transform: rotateX(30deg);
+  transform-origin: bottom center;
+  position:relative;
+  width:100%;
+  padding-bottom:50%;
+  background: radial-gradient(ellipse 72% 62% at 50% 38%, var(--felt-light) 0%, var(--felt) 48%, var(--felt-dark) 100%);
+  border-radius: 50% / 36%;
+  box-shadow:
+    0 0 0 9px var(--rail-light),
+    0 0 0 20px var(--rail),
+    0 0 0 22px rgba(0,0,0,0.55),
+    0 20px 70px rgba(0,0,0,0.85),
+    inset 0 0 90px rgba(0,0,0,0.3);
+  overflow:hidden;
+}
+.poker-table::before {
+  content:''; position:absolute; inset:0; border-radius:50%/36%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='3' height='3'%3E%3Ccircle cx='1' cy='1' r='0.4' fill='rgba(255,255,255,0.016)'/%3E%3C/svg%3E");
+  pointer-events:none; z-index:1;
+}
+
+/* Table logo watermark */
+.table-logo { position:absolute; top:48%; left:50%; transform:translate(-50%,-60%); z-index:2; text-align:center; opacity:0.1; }
+.table-logo-text { font-family:'Playfair Display',serif; font-size:clamp(1.4rem,3.5vw,2.2rem); letter-spacing:0.32em; color:var(--gold); }
+.table-logo-ring { width:clamp(80px,18vw,140px); height:clamp(40px,9vw,70px); border:2px solid var(--gold); border-radius:50%; margin:0.25rem auto 0; }
+
+/* OPPONENTS */
+.opponents-row { position:absolute; top:3%; left:0; right:0; z-index:8; display:flex; justify-content:space-around; padding:0 7%; }
+.opp-seat { display:flex; flex-direction:column; align-items:center; gap:2px; }
+.opp-cards { display:flex; gap:2px; }
+.opp-name { font-family:'DM Mono',monospace; font-size:clamp(0.38rem,0.85vw,0.58rem); letter-spacing:0.07em; color:rgba(245,238,216,0.4); }
+.opp-stack { font-family:'DM Mono',monospace; font-size:clamp(0.35rem,0.8vw,0.52rem); color:rgba(201,168,76,0.45); }
+
+/* POT */
+.pot-display { position:absolute; top:12%; left:50%; transform:translateX(-50%); z-index:10; text-align:center; }
+.pot-label { font-family:'DM Mono',monospace; font-size:clamp(0.42rem,0.95vw,0.6rem); letter-spacing:0.18em; color:rgba(201,168,76,0.55); text-transform:uppercase; }
+.pot-amount { font-family:'Playfair Display',serif; font-size:clamp(0.85rem,2.2vw,1.3rem); color:var(--gold-light); text-shadow:0 0 18px rgba(201,168,76,0.5); }
+
+/* CHIPS */
+.chips-pile { position:absolute; top:20%; left:50%; transform:translateX(-50%); z-index:9; display:flex; gap:3px; }
+.chip-tok { width:clamp(13px,2.6vw,20px); height:clamp(13px,2.6vw,20px); border-radius:50%; border:2px solid rgba(255,255,255,0.22); box-shadow:0 2px 5px rgba(0,0,0,0.5); }
+
+/* BOARD */
+.board-area { position:absolute; top:26%; left:50%; transform:translateX(-50%); z-index:10; display:flex; gap:clamp(3px,1vw,8px); align-items:center; }
+
+/* STREET BADGE */
+.street-badge { position:absolute; bottom:5%; left:50%; transform:translateX(-50%); z-index:12;
+  font-family:'DM Mono',monospace; font-size:clamp(0.38rem,0.85vw,0.56rem); letter-spacing:0.2em; color:rgba(201,168,76,0.55); text-transform:uppercase;
+  background:rgba(0,0,0,0.28); padding:2px 7px; border-radius:2px; border:1px solid rgba(201,168,76,0.12); }
+
+/* DEALER BTN */
+.d-btn { position:absolute; z-index:15; width:clamp(13px,2.3vw,18px); height:clamp(13px,2.3vw,18px);
+  background:radial-gradient(circle at 35% 35%,#fff,#ccc); border-radius:50%; border:1px solid #aaa;
+  box-shadow:0 2px 5px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center;
+  font-size:clamp(0.28rem,0.6vw,0.42rem); font-weight:700; color:#222; font-family:'DM Mono',monospace; }
+
+/* CARDS */
+.card { background:linear-gradient(155deg,#faf6ee,#ede5cc); border:1px solid #cfc4a0;
+  border-radius:clamp(3px,0.75vw,6px); display:flex; flex-direction:column; align-items:center; justify-content:center;
+  box-shadow:0 3px 9px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.7);
+  font-family:'DM Mono',monospace; font-weight:700; line-height:1; user-select:none; }
+.card-board { width:clamp(27px,6vw,50px); height:clamp(38px,9vw,71px); font-size:clamp(0.65rem,1.55vw,1.1rem); }
+.card-hero  { width:clamp(46px,10vw,78px); height:clamp(65px,14.5vw,110px); font-size:clamp(1.1rem,2.5vw,1.75rem);
+  box-shadow:0 5px 22px rgba(0,0,0,0.7),0 0 0 2.5px var(--gold),inset 0 1px 0 rgba(255,255,255,0.8); }
+.card-opp  { width:clamp(15px,3.2vw,24px); height:clamp(21px,4.6vw,34px); }
+.card.red .rank,.card.red .suit { color:#c0392b; }
+.card.black .rank,.card.black .suit { color:#1a1208; }
+.card .rank { font-size:1em; }
+.card .suit { font-size:0.82em; margin-top:-0.08em; }
+.card-back { background:repeating-linear-gradient(45deg,#0d2a6e 0,#0d2a6e 3px,#1a3fa0 3px,#1a3fa0 6px);
+  border:2px solid #061540; box-shadow:0 2px 7px rgba(0,0,0,0.5); border-radius:clamp(3px,0.75vw,6px); }
+.card-empty { background:rgba(0,0,0,0.15); border:1px dashed rgba(201,168,76,0.13); border-radius:clamp(3px,0.75vw,6px); }
+
+/* Card deal animation */
+@keyframes dealCard { from{opacity:0;transform:scale(0.5) rotate(-12deg) translateY(-25px)} to{opacity:1;transform:none} }
+.deal { animation:dealCard 0.32s cubic-bezier(0.16,1,0.3,1) both; }
+
+/* HERO AREA (POV) */
+.hero-area { width:100%; display:flex; flex-direction:column; align-items:center; margin-top:-0.4rem; padding-bottom:0.3rem; position:relative; z-index:20; }
+.hero-label { font-family:'DM Mono',monospace; font-size:clamp(0.5rem,1.1vw,0.65rem); letter-spacing:0.2em; color:var(--text-dim); text-transform:uppercase; margin-bottom:0.3rem; }
+.hero-cards-row { display:flex; gap:clamp(8px,2vw,16px); align-items:flex-end; justify-content:center; }
+.hero-cards-row .card-hero:first-child { transform:rotate(-6deg) translateY(5px); }
+.hero-cards-row .card-hero:last-child  { transform:rotate(6deg) translateY(5px); }
+.hero-pos-tag { font-family:'DM Mono',monospace; font-size:clamp(0.48rem,1vw,0.62rem); letter-spacing:0.12em; color:var(--gold); background:rgba(201,168,76,0.09); border:1px solid var(--gold-dim); padding:0.18rem 0.6rem; border-radius:2rem; margin-top:0.35rem; }
+
+/* INFO STRIP */
+.info-strip { width:100%; max-width:920px; display:grid; grid-template-columns:repeat(4,1fr); gap:0.35rem; padding:0 0.6rem; margin-bottom:0.6rem; }
+.info-cell { background:rgba(15,61,34,0.38); border:1px solid rgba(201,168,76,0.09); border-radius:0.38rem; padding:0.4rem 0.55rem; }
+.info-key { font-family:'DM Mono',monospace; font-size:0.5rem; letter-spacing:0.14em; color:var(--text-dim); text-transform:uppercase; margin-bottom:0.12rem; }
+.info-val { font-size:0.8rem; font-weight:500; color:var(--cream); }
+
+/* SCENARIO TEXT */
+.scenario-box { width:100%; max-width:920px; padding:0 0.6rem; margin-bottom:0.6rem; }
+.scenario-text { background:rgba(0,0,0,0.22); border-left:3px solid var(--gold); border-radius:0 0.38rem 0.38rem 0; padding:0.75rem 0.9rem; font-size:clamp(0.78rem,1.7vw,0.92rem); line-height:1.62; color:var(--cream); font-style:italic; }
+
+/* ACTIONS */
+.action-area { width:100%; max-width:920px; padding:0 0.6rem; margin-bottom:0.6rem; }
+.action-prompt { font-family:'DM Mono',monospace; font-size:0.6rem; letter-spacing:0.2em; color:var(--text-dim); text-transform:uppercase; text-align:center; margin-bottom:0.55rem; }
+.action-grid { display:flex; flex-wrap:wrap; gap:0.45rem; justify-content:center; }
+.action-btn { padding:0.65rem 1.1rem; border-radius:0.38rem; border:1px solid; font-family:'DM Mono',monospace;
+  font-size:clamp(0.68rem,1.4vw,0.78rem); letter-spacing:0.1em; font-weight:500; cursor:pointer; transition:all 0.15s; text-transform:uppercase; min-width:95px; }
+.action-btn:hover { filter:brightness(1.15); transform:translateY(-1px); }
+.action-btn:active { transform:scale(0.97); }
+.btn-fold  { background:rgba(192,57,43,0.14); border-color:rgba(192,57,43,0.48); color:#e87060; }
+.btn-check,.btn-call { background:rgba(41,128,185,0.14); border-color:rgba(41,128,185,0.48); color:#70b8f0; }
+.btn-raise,.btn-bet { background:rgba(201,168,76,0.14); border-color:rgba(201,168,76,0.48); color:var(--gold-light); }
+.btn-allin { background:rgba(201,168,76,0.22); border-color:var(--gold); color:var(--gold-light); }
+.action-btn.correct { background:rgba(39,174,96,0.28)!important; border-color:#27ae60!important; color:#6dffad!important; animation:pgn 0.4s ease; }
+.action-btn.wrong   { background:rgba(192,57,43,0.28)!important; border-color:var(--red-bright)!important; color:#ff8080!important; animation:shk 0.38s ease; }
+@keyframes pgn { 0%,100%{box-shadow:none} 50%{box-shadow:0 0 18px rgba(39,174,96,0.55)} }
+@keyframes shk { 0%,100%{transform:none} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+
+/* RESULT */
+.result-panel { width:100%; max-width:920px; padding:0 0.6rem; display:none; }
+.result-panel.show { display:block; animation:su 0.38s cubic-bezier(0.16,1,0.3,1) both; }
+@keyframes su { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+.result-inner { border-radius:0.55rem; padding:1.1rem 1.3rem; }
+.correct-panel .result-inner { background:linear-gradient(135deg,rgba(39,174,96,0.11),rgba(13,51,33,0.28)); border:1px solid rgba(39,174,96,0.28); }
+.wrong-panel   .result-inner { background:linear-gradient(135deg,rgba(192,57,43,0.11),rgba(13,51,33,0.28)); border:1px solid rgba(192,57,43,0.28); }
+.result-verdict { font-family:'Playfair Display',serif; font-size:clamp(1.05rem,2.3vw,1.35rem); margin-bottom:0.3rem; }
+.correct-panel .result-verdict { color:#6dffad; }
+.wrong-panel   .result-verdict { color:#ff8080; }
+.result-answer { font-family:'DM Mono',monospace; font-size:0.68rem; color:var(--gold-light); margin-bottom:0.65rem; letter-spacing:0.05em; }
+.result-explanation { font-size:clamp(0.8rem,1.7vw,0.9rem); line-height:1.65; color:var(--cream); }
+.result-tip { margin-top:0.65rem; padding:0.55rem 0.85rem; background:rgba(201,168,76,0.06); border-left:2px solid var(--gold); border-radius:0 0.3rem 0.3rem 0; font-size:0.78rem; color:var(--text-dim); font-style:italic; }
+
+/* NEXT BTN */
+.next-btn { display:none; width:calc(100% - 1.2rem); max-width:920px; margin:0.55rem 0.6rem 1.4rem;
+  padding:0.85rem; background:linear-gradient(135deg,var(--felt-light),var(--felt-mid)); border:1px solid var(--gold);
+  border-radius:0.45rem; color:var(--gold-light); font-family:'DM Mono',monospace; font-size:0.76rem;
+  letter-spacing:0.15em; cursor:pointer; text-transform:uppercase; transition:all 0.2s; box-shadow:0 0 18px rgba(201,168,76,0.07); }
+.next-btn:hover { background:linear-gradient(135deg,#1f7a4a,#1a6640); box-shadow:0 0 26px rgba(201,168,76,0.18); transform:translateY(-1px); }
+.next-btn.show { display:block; animation:su 0.38s 0.12s both; }
+
+/* TOAST */
+.streak-toast { position:fixed; top:1rem; left:50%; transform:translateX(-50%) translateY(-80px);
+  background:linear-gradient(135deg,#9a6e00,var(--gold)); color:#1a0e00; font-family:'Playfair Display',serif;
+  font-size:0.92rem; font-weight:700; padding:0.55rem 1.7rem; border-radius:2rem;
+  box-shadow:0 4px 18px rgba(201,168,76,0.5); z-index:999; transition:transform 0.48s cubic-bezier(0.34,1.56,0.64,1); white-space:nowrap; }
+.streak-toast.show { transform:translateX(-50%) translateY(0); }
+
+footer { text-align:center; padding:0.9rem; font-family:'DM Mono',monospace; font-size:0.52rem; letter-spacing:0.15em; color:rgba(122,158,126,0.18); text-transform:uppercase; }
+</style>
+</head>
+<body>
+<div id="shell">
+  <header>
+    <div class="logo">FELT</div>
+    <div class="stakes-pill"><span>$1/$2 NL</span><span>$2/$5 NL</span></div>
+  </header>
+  <div class="stat-bar">
+    <div class="stat"><div class="stat-num" id="sC">0</div><div class="stat-label">Correct</div></div>
+    <div class="stat"><div class="stat-num" id="sT">0</div><div class="stat-label">Hands</div></div>
+    <div class="stat"><div class="stat-num" id="sP">—</div><div class="stat-label">Accuracy</div></div>
+    <div class="stat"><div class="stat-num" id="sS">0</div><div class="stat-label">Streak 🔥</div></div>
+  </div>
+
+  <div id="table-wrap">
+    <div class="pov-scene">
+      <div class="poker-table" id="ptable">
+        <div class="table-logo"><div class="table-logo-text">FELT</div><div class="table-logo-ring"></div></div>
+        <div class="opponents-row" id="opps"></div>
+        <div class="pot-display"><div class="pot-label">Pot</div><div class="pot-amount" id="pot">$0</div></div>
+        <div class="chips-pile" id="chips"></div>
+        <div class="board-area" id="board"></div>
+        <div class="street-badge" id="stbadge">Preflop</div>
+        <div class="d-btn" id="dbtn" style="bottom:36%;right:35%">D</div>
+      </div>
+    </div>
+    <div class="hero-area">
+      <div class="hero-label">Your Hand</div>
+      <div class="hero-cards-row" id="hrow"></div>
+      <div class="hero-pos-tag" id="hpos"></div>
+    </div>
+  </div>
+
+  <div class="info-strip" id="istrip"></div>
+  <div class="scenario-box"><div class="scenario-text" id="stext"></div></div>
+  <div class="action-area">
+    <div class="action-prompt">— What's your move? —</div>
+    <div class="action-grid" id="agrid"></div>
+  </div>
+  <div class="result-panel" id="rpanel"><div class="result-inner" id="rinner"></div></div>
+  <button class="next-btn" id="nbtn" onclick="next()">Next Hand →</button>
+  <div class="streak-toast" id="toast"></div>
+  <footer>FELT · Cash Game Coach · Play within your means</footer>
+</div>
+
+<script>
+const SC=[
+  { stake:"$1/$2", pos:"BTN", street:"Preflop",
+    hero:[{r:"A",s:"♠",c:"black"},{r:"K",s:"♥",c:"red"}], board:[],
+    pot:"$7", hStack:"$240", eff:"$220",
+    opps:[{n:"UTG",st:"$220"},{n:"MP",st:"$185"},{n:"CO",st:"$310"},{n:"SB",st:"$195"}],
+    action:"UTG opens to $7. Folds around to you on the BTN.",
+    setup:"UTG (tight reg, ~15% VPIP) raises to $7. Folds to you on the Button. You have AKo and $240 behind.",
+    opts:["Fold","Call $7","3-Bet to $22","3-Bet to $28"], correct:"3-Bet to $22",
+    emoji:"🚀", verdict:"3-Bet it, baby!",
+    expl:"AKo is premium and you're in position with the range advantage. 3-betting builds the pot while you're ahead. You dominate KQ, KJ, AQ and flip with TT/JJ. Size to ~3x his open ($21–$24). Calling is passive — you have position AND the better hand.",
+    tip:"💡 In position with a premium hand, 3-betting extracts more value than flat-calling." },
+  { stake:"$2/$5", pos:"CO", street:"Preflop",
+    hero:[{r:"7",s:"♦",c:"red"},{r:"7",s:"♣",c:"black"}], board:[],
+    pot:"$12", hStack:"$480", eff:"$480",
+    opps:[{n:"UTG+1",st:"$500"},{n:"MP",st:"$490"},{n:"BTN",st:"$420"},{n:"SB",st:"$380"}],
+    action:"UTG+1 opens $15, MP calls. Folds to you in the CO.",
+    setup:"$2/$5 game. UTG+1 opens to $15, MP flat-calls. You're in the CO with 77 and $480 behind — two players already in the pot.",
+    opts:["Fold","Call $15","3-Bet to $55","3-Bet to $70"], correct:"Call $15",
+    emoji:"👀", verdict:"Set-mine and float!",
+    expl:"77 is a classic set-mine hand with two players in and deep stacks. If you flop a 7 (~11% chance), you can potentially stack someone. A 3-bet is a mistake here — you could get 4-bet, or be forced into a bloated pot as a small favorite. Call and look for your set.",
+    tip:"💡 Set-mining needs ~10:1 implied odds. Deep stacks + two callers = perfect setup." },
+  { stake:"$1/$2", pos:"BB", street:"Flop",
+    hero:[{r:"K",s:"♣",c:"black"},{r:"Q",s:"♦",c:"red"}],
+    board:[{r:"K",s:"♠",c:"black"},{r:"8",s:"♥",c:"red"},{r:"3",s:"♦",c:"red"}],
+    pot:"$28", hStack:"$200", eff:"$185",
+    opps:[{n:"BTN",st:"$185"},{n:"SB",st:"$140"},{n:"MP",st:"$220"},{n:"HJ",st:"$175"}],
+    action:"BTN bets $15 into $28. You're in the BB.",
+    setup:"BB with KQ♦. Button — a loose-passive player — bets $15 on K♠8♥3♦ rainbow. You flopped top pair top kicker on a dry board.",
+    opts:["Fold","Call $15","Raise to $45","Raise to $60"], correct:"Raise to $45",
+    emoji:"💪", verdict:"Raise for value!",
+    expl:"TPTK on a dry rainbow board — raise it! You beat worse Kx, eights, and all his c-bet bluffs. Calling keeps the pot small and lets potential draws in cheap. Against a loose-passive who bets wide, raising to $45 extracts maximum value. Don't slow-play TPTK on K83 rainbow.",
+    tip:"💡 Dry board + TPTK = raise for value. Slow-play is reserved for sets and nut hands." },
+  { stake:"$2/$5", pos:"HJ", street:"Flop",
+    hero:[{r:"A",s:"♥",c:"red"},{r:"J",s:"♥",c:"red"}],
+    board:[{r:"T",s:"♥",c:"red"},{r:"6",s:"♥",c:"red"},{r:"2",s:"♣",c:"black"}],
+    pot:"$55", hStack:"$460", eff:"$440",
+    opps:[{n:"CO",st:"$440"},{n:"BTN",st:"$390"},{n:"SB",st:"$510"},{n:"UTG",st:"$280"}],
+    action:"You check. CO bets $35 into $55.",
+    setup:"$2/$5. You're in HJ with A♥J♥. Flop: T♥6♥2♣ — nut flush draw with overcard. CO bets $35 into $55.",
+    opts:["Fold","Call $35","Raise to $100","Raise to $130"], correct:"Raise to $100",
+    emoji:"🎯", verdict:"Semi-bluff attack!",
+    expl:"Nut flush draw + overcard ace = 12-15 outs (~50% equity by river). That's massive. Raising adds fold equity on top — you have two ways to win. Flat calling is fine but raising to $100 applies max pressure, denies equity to other draws, and keeps them guessing. If you just call, the hand is face-up when a heart falls.",
+    tip:"💡 12+ out semi-bluffs are pure power. Fold equity + massive equity = raise." },
+  { stake:"$1/$2", pos:"UTG+1", street:"Preflop",
+    hero:[{r:"9",s:"♣",c:"black"},{r:"9",s:"♦",c:"red"}], board:[],
+    pot:"$3", hStack:"$210", eff:"$200",
+    opps:[{n:"UTG",st:"$185"},{n:"MP",st:"$220"},{n:"BTN",st:"$195"},{n:"BB",st:"$200"}],
+    action:"Folds to you UTG+1. First to act.",
+    setup:"9-handed $1/$2. You're UTG+1 with pocket nines and six players behind. First real decision of the hand.",
+    opts:["Fold","Open to $7","Open to $10","Limp $2"], correct:"Open to $7",
+    emoji:"🃏", verdict:"Open and own it!",
+    expl:"99 is comfortably an open from UTG+1 — top 7% of all hands. Open to $7 and take the initiative. Limping kills your hand's value and lets everyone in cheap. Folding is way too tight with a premium pair. Be prepared to 4-bet shove over a short stack 3-bet; otherwise play for a set.",
+    tip:"💡 Limping pocket pairs from early position is a common $1/$2 leak. Open it up." },
+  { stake:"$2/$5", pos:"BTN", street:"Flop",
+    hero:[{r:"6",s:"♣",c:"black"},{r:"5",s:"♣",c:"black"}],
+    board:[{r:"7",s:"♣",c:"black"},{r:"8",s:"♦",c:"red"},{r:"9",s:"♠",c:"black"}],
+    pot:"$75", hStack:"$490", eff:"$490",
+    opps:[{n:"SB",st:"$490"},{n:"BB",st:"$310"},{n:"UTG",st:"$420"},{n:"CO",st:"$380"}],
+    action:"SB donk-leads $50 into $75. You're on the BTN.",
+    setup:"$2/$5. You flatted 6♣5♣ on BTN. SB — a solid experienced player — donk-bets $50 on 7-8-9. You flopped the NUT STRAIGHT with 65.",
+    opts:["Fold","Call $50","Raise to $150","Raise to $200"], correct:"Call $50",
+    emoji:"🐍", verdict:"Slow it down, snake!",
+    expl:"You have the nuts on an extremely wet board. Raising might blow the villain off a strong second-best hand — sets, two pair, pair+draws that will keep betting. By calling, you keep their entire range in and let them build the pot. On the turn, when they're pot-committed, attack. Let them do the work.",
+    tip:"💡 Nuts on a wet board = calling often extracts more value than raising immediately." },
+  { stake:"$1/$2", pos:"SB", street:"Turn",
+    hero:[{r:"A",s:"♦",c:"red"},{r:"2",s:"♦",c:"red"}],
+    board:[{r:"K",s:"♦",c:"red"},{r:"J",s:"♦",c:"red"},{r:"5",s:"♣",c:"black"},{r:"T",s:"♦",c:"red"}],
+    pot:"$62", hStack:"$165", eff:"$140",
+    opps:[{n:"BB",st:"$140"},{n:"UTG",st:"$195"},{n:"CO",st:"$170"},{n:"BTN",st:"$250"}],
+    action:"You check. BB bets $45 with $95 behind.",
+    setup:"$1/$2. SB with A♦2♦. Turn card is the T♦, completing a four-flush board: K♦J♦5♣T♦. You have the NUT FLUSH. BB bets $45 into $62 with only $95 behind.",
+    opts:["Fold","Call $45","Raise to $100","Raise All-In ~$140"], correct:"Raise All-In ~$140",
+    emoji:"⚡", verdict:"GET IT IN NOW!",
+    expl:"You have the nut flush — the absolute best hand possible. Villain is betting into you with short stack ($95 behind). They likely have a smaller flush, trips, or two pair. If the river pairs the board, a full house beats you. Get all the money in now while you're a massive favorite. This is a mandatory shove.",
+    tip:"💡 Nut flush + villain betting with short stack = get it in before a scary river." },
+  { stake:"$2/$5", pos:"MP", street:"River",
+    hero:[{r:"Q",s:"♠",c:"black"},{r:"J",s:"♠",c:"black"}],
+    board:[{r:"Q",s:"♥",c:"red"},{r:"Q",s:"♦",c:"red"},{r:"J",s:"♣",c:"black"},{r:"K",s:"♠",c:"black"},{r:"2",s:"♥",c:"red"}],
+    pot:"$310", hStack:"$290", eff:"$280",
+    opps:[{n:"BTN",st:"$280"},{n:"CO",st:"$415"},{n:"SB",st:"$290"},{n:"UTG",st:"$350"}],
+    action:"You check. BTN shoves $280 into $310.",
+    setup:"$2/$5. River board: Q♥Q♦J♣K♠2♥. You hold QJ — queens full of jacks. BTN has been aggressive all hand and shoves $280 into $310.",
+    opts:["Fold","Call $280"], correct:"Call $280",
+    emoji:"🏆", verdict:"SNAP CALL!",
+    expl:"Queens full of jacks — the second nuts on this board. Only QQ (quads) or JJ (jacks full) beats you. The villain would need one of those exact holdings. Their range includes KK, KQ, KJ, AK, missed draws, and bluffs — all of which lose to you. This is a clear, easy call. Don't level yourself into folding a monster.",
+    tip:"💡 When you have a boat, identify the tiny fraction of villain's range that beats you. It's usually tiny." },
+  { stake:"$1/$2", pos:"CO", street:"Flop",
+    hero:[{r:"A",s:"♠",c:"black"},{r:"9",s:"♦",c:"red"}],
+    board:[{r:"J",s:"♦",c:"red"},{r:"4",s:"♠",c:"black"},{r:"2",s:"♣",c:"black"}],
+    pot:"$32", hStack:"$180", eff:"$180",
+    opps:[{n:"BTN",st:"$195"},{n:"SB",st:"$150"},{n:"BB",st:"$200"},{n:"HJ",st:"$165"}],
+    action:"You c-bet $20. BTN raises to $60.",
+    setup:"$1/$2. CO with A9o. BTN called preflop. You c-bet $20 on J♦4♠2♣ rainbow — BTN, a solid regular, raises to $60.",
+    opts:["Fold","Call $40 more","3-Bet to $160","Shove"], correct:"Fold",
+    emoji:"🚮", verdict:"Hit the eject button!",
+    expl:"You have ace-high on J42 rainbow with zero draws. Your c-bet was a reasonable steal attempt, but a solid reg almost never raises a dry flop without a strong holding — Jx, sets, two pair. Your hand has about 3 outs to pair the ace, and you might still be behind even then. Folding preserves your stack for better spots.",
+    tip:"💡 Dry-board raise from a thinking player = strong hand. Release and fight another day." },
+  { stake:"$2/$5", pos:"BB", street:"Flop",
+    hero:[{r:"T",s:"♣",c:"black"},{r:"9",s:"♥",c:"red"}],
+    board:[{r:"8",s:"♣",c:"black"},{r:"7",s:"♦",c:"red"},{r:"2",s:"♠",c:"black"}],
+    pot:"$40", hStack:"$460", eff:"$460",
+    opps:[{n:"BTN",st:"$480"},{n:"SB",st:"$290"},{n:"UTG",st:"$510"},{n:"CO",st:"$340"}],
+    action:"You check. BTN bets $25 into $40.",
+    setup:"$2/$5. BB with T♣9♥. BTN opened and you called. Flop: 8♣7♦2♠ — you flopped an open-ended straight draw. BTN bets $25.",
+    opts:["Fold","Call $25","Check-Raise to $75","Check-Raise to $95"], correct:"Call $25",
+    emoji:"🎲", verdict:"Smooth call and float!",
+    expl:"T9 on 8-7-2 gives you 8 clean outs to the straight (any 6 or J). Pot odds are $25 to win $65 (~2.6:1) which is very profitable for a draw with massive implied odds on deep stacks. Calling is clean poker — check-raising is also fine but more committal. The main point: don't fold this hand.",
+    tip:"💡 OESD + deep stacks + good pot odds = easy continue. Eight outs twice is powerful." },
+  { stake:"$1/$2", pos:"UTG", street:"Preflop",
+    hero:[{r:"K",s:"♠",c:"black"},{r:"K",s:"♦",c:"red"}], board:[],
+    pot:"$10", hStack:"$200", eff:"$185",
+    opps:[{n:"SB",st:"$185"},{n:"BB",st:"$200"},{n:"MP",st:"$215"},{n:"HJ",st:"$175"}],
+    action:"You open to $7. Folds to SB who 3-bets to $24.",
+    setup:"$1/$2. You open KK UTG to $7. It folds to the SB — a loose-aggressive player — who 3-bets to $24. Back to you.",
+    opts:["Call $17","4-Bet to $65","4-Bet to $80","Shove"], correct:"4-Bet to $65",
+    emoji:"👑", verdict:"4-Bet for value!",
+    expl:"Cowboys getting 3-bet by a LAG — this is the dream. 4-bet to $65 for value. A LAG's 3-betting range is wide and you're way ahead of it. Going all-in preflop isn't mandatory with 100BB stacks — a $65 4-bet often forces a shove from them (snap-call!) or a fold (both great outcomes). Don't just call OOP with the second-best hand in poker.",
+    tip:"💡 KK vs a LAG 3-bet = 4-bet every time. The only nightmare is AA — and coolers happen." },
+  { stake:"$2/$5", pos:"BTN", street:"Flop",
+    hero:[{r:"5",s:"♥",c:"red"},{r:"5",s:"♦",c:"red"}],
+    board:[{r:"A",s:"♠",c:"black"},{r:"K",s:"♦",c:"red"},{r:"5",s:"♣",c:"black"}],
+    pot:"$65", hStack:"$430", eff:"$410",
+    opps:[{n:"CO",st:"$410"},{n:"HJ",st:"$350"},{n:"SB",st:"$480"},{n:"BB",st:"$290"}],
+    action:"CO checks to you on the BTN.",
+    setup:"$2/$5. You set-mined 55 on BTN and flopped bottom set on A♠K♦5♣. CO checks to you — they likely have an ace or king that will call bets.",
+    opts:["Check","Bet $25","Bet $45","Bet $65"], correct:"Bet $45",
+    emoji:"🎰", verdict:"Bet for value!",
+    expl:"You flopped bottom set on AK5 — incredible but vulnerable. Don't slow-play when the villain likely holds AK, AQ, or KQ that will pay you off for three streets. Bet $45 (~70% pot) to get value from top pairs and two pairs. Checking risks free cards that can kill their action or beat your hand with a board pair.",
+    tip:"💡 Sets on action-heavy boards (AK, KQ texture) should bet all three streets for max value." },
+  { stake:"$1/$2", pos:"HJ", street:"Flop",
+    hero:[{r:"A",s:"♣",c:"black"},{r:"Q",s:"♥",c:"red"}],
+    board:[{r:"A",s:"♦",c:"red"},{r:"Q",s:"♦",c:"red"},{r:"J",s:"♦",c:"red"}],
+    pot:"$45", hStack:"$195", eff:"$195",
+    opps:[{n:"SB",st:"$200"},{n:"BB",st:"$180"},{n:"CO",st:"$210"},{n:"BTN",st:"$165"}],
+    action:"SB checks, BB checks. First to act.",
+    setup:"$1/$2. HJ with A♣Q♥. Two blinds called. Flop: A♦Q♦J♦ — monotone (all diamonds). You have top two pair but zero diamonds. Both blinds check.",
+    opts:["Check","Bet $15","Bet $30","Bet $45"], correct:"Bet $30",
+    emoji:"⚠️", verdict:"Bet — but stay sharp!",
+    expl:"You have top two pair but this board is dangerous — three diamonds and you hold none. Anyone with one diamond has a flush, and you can't beat it. Bet $30 (2/3 pot) to charge draws that aren't yet a made flush and get value from AJ, QJ, KT, and pair+draw hands. But if you face a raise — danger. That almost always means a made flush on this board.",
+    tip:"💡 Monotone flop without the suit: bet for value, but a raise usually means the flush is already in." }
+];
+
+const st={idx:0,sh:[],ok:0,tot:0,streak:0,done:false};
+const $=id=>document.getElementById(id);
+function shuf(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+
+function mCard(r,s,c,cls,d=0){
+  return `<div class="card ${c} ${cls} deal" style="animation-delay:${d*0.09}s"><span class="rank">${r}</span><span class="suit">${s}</span></div>`;
+}
+function mBack(cls){return `<div class="card-back ${cls}"></div>`;}
+function mEmpty(cls){return `<div class="card ${cls} card-empty" style="visibility:hidden"></div>`;}
+
+function chipClr(p){const n=parseInt(p.replace(/\D/g,''));return n<20?'#bbb':n<60?'#c0392b':n<150?'#2980b9':n<400?'#1a6640':'#c9a84c';}
+
+function btnCls(o){const l=o.toLowerCase();
+  if(l.includes('fold'))return'btn-fold';
+  if(l.includes('check'))return'btn-check';
+  if(l.includes('3-bet')||l.includes('4-bet')||l.includes('raise'))return'btn-raise';
+  if(l.includes('all-in')||l.includes('shove'))return'btn-allin';
+  if(l.includes('call'))return'btn-call';
+  return'btn-bet';}
+
+function render(){
+  const s=st.sh[st.idx%st.sh.length];
+  st.done=false;
+
+  // Board
+  let bh='';
+  if(s.board.length===0){
+    // Preflop — show no cards, just table logo area
+  } else {
+    s.board.forEach((c,i)=>bh+=mCard(c.r,c.s,c.c,'card-board',i));
+    // Fill remaining empty slots up to 5
+    for(let i=s.board.length;i<5;i++) bh+=mEmpty('card-board');
+  }
+  $('board').innerHTML=bh;
+  $('stbadge').textContent=s.street;
+
+  // Pot + chips
+  $('pot').textContent=s.pot;
+  const cc=chipClr(s.pot);
+  $('chips').innerHTML=Array.from({length:5},(_,i)=>`<div class="chip-tok" style="background:${cc};transform:translateY(${-i*2}px)"></div>`).join('');
+
+  // Opponents
+  $('opps').innerHTML=s.opps.map(o=>`<div class="opp-seat"><div class="opp-cards">${mBack('card-opp')}${mBack('card-opp')}</div><div class="opp-name">${o.n}</div><div class="opp-stack">${o.st}</div></div>`).join('');
+
+  // Hero
+  $('hrow').innerHTML=s.hero.map((c,i)=>mCard(c.r,c.s,c.c,'card-hero',i)).join('');
+  $('hpos').textContent=s.pos;
+
+  // Info
+  $('istrip').innerHTML=`
+    <div class="info-cell"><div class="info-key">Stakes</div><div class="info-val">${s.stake} NL</div></div>
+    <div class="info-cell"><div class="info-key">Street</div><div class="info-val">${s.street}</div></div>
+    <div class="info-cell"><div class="info-key">Eff. Stack</div><div class="info-val">${s.eff}</div></div>
+    <div class="info-cell"><div class="info-key">Your Stack</div><div class="info-val">${s.hStack}</div></div>`;
+
+  // Scenario
+  $('stext').innerHTML=`<strong style="font-style:normal;color:var(--gold-light)">${s.action}</strong><br><br>${s.setup}`;
+
+  // Actions
+  $('agrid').innerHTML=s.opts.map(o=>`<button class="action-btn ${btnCls(o)}" data-a="${o}" onclick="pick('${o.replace(/'/g,"\\'")}')"> ${o}</button>`).join('');
+
+  // Clear result/next
+  $('rpanel').className='result-panel';
+  $('nbtn').className='next-btn';
+}
+
+function pick(chosen){
+  if(st.done)return;
+  st.done=true; st.tot++;
+  const s=st.sh[st.idx%st.sh.length];
+  const ok=chosen===s.correct;
+  if(ok){st.ok++;st.streak++;}else{st.streak=0;}
+  updateStats();
+
+  document.querySelectorAll('.action-btn').forEach(b=>{
+    b.disabled=true;
+    if(b.dataset.a===s.correct)b.classList.add('correct');
+    else if(b.dataset.a===chosen&&!ok)b.classList.add('wrong');
+  });
+
+  const rp=$('rpanel');
+  rp.className=`result-panel show ${ok?'correct-panel':'wrong-panel'}`;
+  $('rinner').innerHTML=`
+    <div class="result-verdict">${ok?s.emoji+' '+s.verdict:'❌ Not quite...'}</div>
+    <div class="result-answer">✓ Correct play: ${s.correct}</div>
+    <div class="result-explanation">${s.expl}</div>
+    <div class="result-tip">${s.tip}</div>`;
+  $('nbtn').className='next-btn show';
+
+  if(st.streak>0&&st.streak%3===0)toast(st.streak);
+}
+
+function next(){
+  st.idx++;
+  if(st.idx>=st.sh.length){st.sh=shuf(SC);st.idx=0;}
+  render();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function updateStats(){
+  $('sC').textContent=st.ok;
+  $('sT').textContent=st.tot;
+  $('sP').textContent=st.tot?Math.round(st.ok/st.tot*100)+'%':'—';
+  $('sS').textContent=st.streak+(st.streak>=3?'🔥':'');
+}
+
+function toast(n){
+  const msgs={3:'🔥 3 in a row! Heating up!',6:'🚀 6 straight! Shark mode!',9:'👑 9 in a row! Pure genius!',12:'🏆 Legendary!'};
+  const t=$('toast');
+  t.textContent=msgs[n]||`🔥 ${n} streak!`;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+st.sh=shuf(SC);
+render();
+</script>
+</body>
+</html>
